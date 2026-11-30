@@ -151,9 +151,27 @@ async def upload(request: Request, file: UploadFile = File(...)):
 
 
 @app.get("/download")
-def download(name: str):
-    path = os.path.join(str(UPLOADS), name)
-    if not os.path.isfile(path):
+def download(request: Request, name: str):
+    #This part makes it so that it requires the user to sign in before looking up the requested file
+    user = current_user(request)
+    if not user:
+        return RedirectResponse("/login", status_code=303)
+    #This part confirms the requested stored filename belongs to the user
+    with db() as conn:
+        owned_file = conn.execute(
+            "SELECT 1 FROM files WHERE user_id = ? AND stored_name = ?",
+            (user["id"], name),
+        ).fetchone()
+    if not owned_file or "\\" in name:
+        return HTMLResponse("That file is not in the drop.", status_code=404)
+    #This part resolves path traversal, then requires the result to stay in UPLOADS
+    uploads_root = UPLOADS.resolve()
+    path = (uploads_root / name).resolve()
+    try:
+        path.relative_to(uploads_root)
+    except ValueError:
+        return HTMLResponse("That file is not in the drop.", status_code=404)
+    if not path.is_file():
         return HTMLResponse("That file is not in the drop.", status_code=404)
     return FileResponse(path, filename=os.path.basename(name))
 
