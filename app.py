@@ -10,7 +10,8 @@ from fastapi.templating import Jinja2Templates
 from starlette.middleware.sessions import SessionMiddleware
 
 BASE = Path(__file__).resolve().parent
-DATA = Path(os.environ.get("DATA_DIR", BASE / "data"))
+DEFAULT_DATA_DIR = Path("/tmp/dropoff") if os.environ.get("VERCEL") else BASE / "data"
+DATA = Path(os.environ.get("DATA_DIR", DEFAULT_DATA_DIR))
 UPLOADS = DATA / "uploads"
 PRIVATE = DATA / "private"
 DB_PATH = DATA / "dropoff.db"
